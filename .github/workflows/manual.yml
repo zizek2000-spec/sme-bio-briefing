@@ -1,0 +1,47 @@
+name: Manual briefing 20261214
+on:
+  push:
+    branches: [manual-20261214]
+permissions:
+  contents: write
+
+concurrency:
+  group: briefing
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: 파이썬 준비
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 브리핑 생성
+        run: |
+          python - <<'PY'
+          import scripts.build as b
+          fetch = b.fetch
+          b.fetch = lambda url: fetch(url, timeout=4)
+          b.main()
+          PY
+          grep -q '2026-12-14' index.html
+          grep -q '필독 18건' index.html
+
+      - name: 변경분 커밋 & 푸시
+        run: |
+          git config user.name  "briefing-bot"
+          git config user.email "briefing-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "변경 없음 — 커밋 생략"
+          else
+            git commit -m "브리핑 자동 갱신: $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')"
+            git push
+          fi
